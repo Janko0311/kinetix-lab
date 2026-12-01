@@ -1,0 +1,21 @@
+:root {
+  --bg-void: #060B14;
+  --bg-elevated: #0B1322;
+  --cyan-blueprint: #00F0FF;
+  --cyan-dim: rgba(0, 240, 255, 0.15);
+  --glass-bg: rgba(13, 22, 38, 0.65);
+  --glass-border: rgba(0, 240, 255, 0.22);
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --container-width: 1200px;
+  --radius-lg: 24px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+
+  --shadow-soft: 0 20px 60px rgba(0, 0, 0, 0.32);
+  --transition-fast: 180ms ease;
+  --transition-medium: 260ms ease;
+}
