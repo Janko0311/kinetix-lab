@@ -179,6 +179,7 @@ button {
 
 .stage-hud-label {
   position: absolute;
+  z-index: 4;
   padding: 0.45rem 0.7rem;
   border-radius: 999px;
   border: 1px solid rgba(0, 240, 255, 0.2);
@@ -557,6 +558,15 @@ button {
 .story-stage__viewport {
   position: absolute;
   inset: 0;
+}
+
+.home-stage__viewport--3d {
+  pointer-events: none;
+}
+
+.home-stage__canvas {
+  width: 100%;
+  height: 100%;
 }
 
 .home-stage__safe-zone,

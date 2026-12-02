@@ -22,15 +22,15 @@ Every implementation decision should balance:
 ## 2. Mission & Phase Scope
 Build the rock-solid frontend architecture, brand design system, routing, and booking flow for **Kinetix Lab**.
 
-### CURRENT PHASE (Phase 1)
+### CURRENT PHASE (Phase 1) [done]
 - Responsive UI/UX skeleton
 - Bespoke glassmorphism design system
 - Sticky scroll sections
 - CSS-only blueprint placeholders for future 3D scenes
 - Booking modal integrated with Google Apps Script (GAS)
 
-### LOCKED / DEFERRED (Phase 2)
-**STRICTLY DO NOT:**
+### Proceed to this phrase (Phase 2)
+
 - invoke Blender MCP
 - generate `.glb` files
 - write Three.js shaders
