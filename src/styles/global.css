@@ -564,9 +564,16 @@ button {
   pointer-events: none;
 }
 
-.home-stage__canvas {
+.home-stage__canvas,
+.story-stage__canvas {
   width: 100%;
   height: 100%;
+  display: block;
+}
+
+.story-stage__viewport--3d {
+  z-index: 1;
+  pointer-events: none;
 }
 
 .home-stage__safe-zone,
@@ -708,8 +715,36 @@ button {
   top: 38%;
 }
 
-.story-stage__dock {
+.story-stage__docks {
   position: absolute;
+  z-index: 2;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.story-stage__docks::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  left: 0.5rem;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 240, 255, 0.1),
+    rgba(0, 240, 255, 0.4),
+    rgba(0, 240, 255, 0.1)
+  );
+}
+
+.story-stage__dock {
+  position: relative;
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
   border: 1px solid rgba(0, 240, 255, 0.18);
@@ -718,21 +753,22 @@ button {
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  transition:
+    border-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
-.story-stage__dock--left {
-  left: 17%;
-  top: 61%;
+.story-stage__dock--active {
+  border-color: rgba(0, 240, 255, 0.55);
+  color: var(--cyan-blueprint);
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.18);
 }
 
-.story-stage__dock--mid {
-  left: 46%;
-  top: 40%;
-}
-
-.story-stage__dock--right {
-  right: 10%;
-  top: 29%;
+@media (max-height: 560px) {
+  .story-stage__copy {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -746,6 +782,34 @@ button {
     position: relative;
     inset: auto;
     margin: 4.5rem 0 0;
+  }
+
+  .story-stage__copy {
+    margin: 3.2rem 0 0;
+    padding: 1rem 1.1rem;
+  }
+
+  .story-stage__copy h3 {
+    font-size: 1.3rem;
+  }
+
+  .story-stage__copy p:last-child {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .story-stage__docks {
+    right: 0.75rem;
+    bottom: 0.85rem;
+    left: 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .story-stage__dock {
+    padding: 0.38rem 0.6rem;
+    font-size: 0.68rem;
   }
 
   .home-stage__safe-zone,
@@ -765,9 +829,6 @@ button {
     top: 54%;
   }
 
-  .story-stage__dock--right {
-    right: 4%;
-  }
 }
 
 .hero {
