@@ -28,13 +28,14 @@ const PLANE_KEYS = [
 ];
 
 const CAMERA_KEYS = [
-  { p: 0, off: [-100, 14, 80], lens: 55 },
-  { p: 0.22, off: [-85, 18, 72], lens: 52 },
-  { p: 0.42, off: [-45, 28, 98], lens: 45 },
-  { p: 0.58, off: [15, 34, 118], lens: 42 },
-  { p: 0.76, off: [85, 20, 88], lens: 52 },
-  { p: 0.9, off: [125, 12, 62], lens: 60 },
-  { p: 1, off: [145, 9, 50], lens: 60 },
+  { p: 0, off: [-80, 26, -100], lens: 55 },
+  { p: 0.22, off: [-70, 24, -96], lens: 52 },
+  { p: 0.42, off: [-30, 30, -118], lens: 46 },
+  { p: 0.58, off: [30, 34, -126], lens: 44 },
+  { p: 0.76, off: [90, 26, -108], lens: 50 },
+  { p: 0.82, off: [110, 22, -90], lens: 54 },
+  { p: 0.9, off: [120, 22, -90], lens: 58 },
+  { p: 1, off: [130, 22, -90], lens: 60 },
 ];
 
 const findSegment = (keys, p) => {
@@ -178,7 +179,7 @@ function SoftShadow({ shadowRef }) {
   );
 }
 
-function Scene({ progressRef, debugRef }) {
+function Scene({ progressRef }) {
   const gltf = useGLTF(MODEL_URL);
   const root = gltf.scene;
   const threeScene = useThree((state) => state.scene);
@@ -223,22 +224,6 @@ function Scene({ progressRef, debugRef }) {
       pmrem.dispose();
     };
   }, [gl, threeScene]);
-
-  useEffect(() => {
-    debugRef.current = {
-      THREE,
-      gl,
-      threeScene,
-      camera,
-      rig,
-      samplePlane,
-      sampleCamera,
-      getProgress: () => progressRef.current,
-    };
-    return () => {
-      if (debugRef.current && debugRef.current.gl === gl) debugRef.current = null;
-    };
-  }, [camera, debugRef, gl, rig, threeScene]);
 
   useFrame((state) => {
     const p = clamp(progressRef.current);
@@ -287,7 +272,7 @@ function Scene({ progressRef, debugRef }) {
   );
 }
 
-const StoryStageCanvas = memo(function StoryStageCanvas({ progressRef, isMobile, debugRef }) {
+const StoryStageCanvas = memo(function StoryStageCanvas({ progressRef, isMobile }) {
   return (
     <Canvas
       className="story-stage__canvas"
@@ -302,7 +287,7 @@ const StoryStageCanvas = memo(function StoryStageCanvas({ progressRef, isMobile,
     >
       <CameraRig progressRef={progressRef} />
       <Suspense fallback={null}>
-        <Scene progressRef={progressRef} debugRef={debugRef} />
+        <Scene progressRef={progressRef} />
       </Suspense>
     </Canvas>
   );
@@ -313,7 +298,6 @@ useGLTF.preload(MODEL_URL);
 function Story3DStage() {
   const containerRef = useRef(null);
   const progressRef = useRef(0);
-  const debugRef = useRef(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -357,10 +341,6 @@ function Story3DStage() {
 
   const activeDock = scrollProgress < 0.34 ? 'hkg' : scrollProgress < 0.67 ? 'yul' : 'kx';
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') window.__kinetixStoryDebug = debugRef;
-  }, []);
-
   return (
     <section ref={containerRef} className="stage-section stage-section--story">
       <div className="stage-sticky stage-sticky--story glass-panel">
@@ -385,7 +365,7 @@ function Story3DStage() {
         </aside>
 
         <div className="story-stage__viewport story-stage__viewport--3d">
-          <StoryStageCanvas progressRef={progressRef} isMobile={isMobile} debugRef={debugRef} />
+          <StoryStageCanvas progressRef={progressRef} isMobile={isMobile} />
           <div className="story-stage__docks">
             <div className={`story-stage__dock${activeDock === 'hkg' ? ' story-stage__dock--active' : ''}`}>
               HKG
