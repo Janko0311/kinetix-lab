@@ -24,8 +24,17 @@ A solo studio for founders, teams, and ambitious ideas that need thoughtful exec
 
 ---
 
-## Selected Work Intro
-A small set of projects that reflect how I think: technical, design-aware, and built with intent.
+## Flagship Projects Intro
+Eyebrow: Flagship Projects
+
+Headline: A focused set of projects that reflect how I build.
+
+Subtitle: Technical depth matters, but so does structure, usability, and visual clarity.
+
+Card CTAs:
+- HK Spatial Mortgage Pro — Try Me ↗ (`https://hk-spatial-mortgage-pro.vercel.app`)
+- VisionShield — Learn More ↗ (`/PDF/VisionShield_project.pdf`)
+- E-Campus Redesign — Try Me ↗ (`https://studenthubhsuhk.vercel.app/HSUStudentHub.html`)
 
 ---
 

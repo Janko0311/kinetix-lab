@@ -86,7 +86,7 @@ src/
 
 ## Content Rules
 Use only real content:
-- AIESEC in HSUHK Prototype
+- HK Spatial Mortgage Pro
 - VisionShield
 - E-Campus Redesign
 - HSUHK Applied Computing

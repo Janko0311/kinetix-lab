@@ -90,11 +90,11 @@ A solo studio for founders, teams, and ambitious ideas that need polished execut
 
 ---
 
-## 7. Selected Work Section
+## 7. Flagship Projects Section
 Only use real projects.
 
 ### Required Projects
-1. **AIESEC in HSUHK Prototype**
+1. **HK Spatial Mortgage Pro**
 2. **VisionShield**
 3. **E-Campus Redesign**
 

@@ -108,7 +108,7 @@ function Home({ onOpenBooking }) {
       <section className="section">
         <div className="page-shell">
           <div className="section-header">
-            <span className="section-kicker">Selected Work</span>
+            <span className="section-kicker">Flagship Projects</span>
             <h2 className="section-title">A focused set of projects that reflect how I build.</h2>
             <p className="section-copy">
               Technical depth matters, but so does structure, usability, and visual clarity.

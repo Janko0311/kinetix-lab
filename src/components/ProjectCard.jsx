@@ -1,4 +1,11 @@
+import { ArrowUpRight } from 'lucide-react';
+
 function ProjectCard({ project }) {
+  const ctaClassName =
+    project.cta?.variant === 'secondary'
+      ? 'button-secondary project-card__cta'
+      : 'button-primary project-card__cta';
+
   return (
     <article className="project-card glass-panel">
       <div className="project-card__header">
@@ -21,6 +28,19 @@ function ProjectCard({ project }) {
           <li key={highlight}>{highlight}</li>
         ))}
       </ul>
+
+      {project.cta ? (
+        <a
+          className={ctaClassName}
+          href={project.cta.href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {project.cta.label}
+          <ArrowUpRight size={16} aria-hidden="true" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      ) : null}
     </article>
   );
 }

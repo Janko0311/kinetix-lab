@@ -1,39 +1,54 @@
 export const portfolioProjects = [
   {
-    id: 'aiesec-prototype',
-    title: 'AIESEC in HSUHK Prototype',
+    id: 'hk-spatial-mortgage-pro',
+    title: 'HK Spatial Mortgage Pro',
     summary:
-      'A scroll-driven storytelling prototype focused on immersive web presentation, camera choreography, and optimized 3D delivery.',
-    stack: ['Three.js', 'GSAP', '3D Storytelling', 'Performance Optimization'],
+      'A 3D spatial DeFi dashboard on Sepolia for simulating Hong Kong mortgage underwriting, ETH collateral vaults, and real-time risk stress testing.',
+    stack: ['React Three Fiber', 'Solidity V2', 'ethers.js', 'Spatial UI'],
     highlights: [
-      'Built a scroll-led visual narrative with cinematic pacing',
-      'Optimized GLB assets to under 1.3MB for smoother delivery',
-      'Balanced visual ambition with frontend performance constraints',
+      'Built an interactive 3D Hong Kong hologram map synced with live LTV/DSR underwriting',
+      'Engineered a Sepolia smart contract handling ETH collateral, simulated HKD loans, and liquidations',
+      'Designed real-time rate stress previews (+100/+200 bps) and on-chain transaction receipts',
     ],
+    cta: {
+      label: 'Try Me',
+      href: 'https://hk-spatial-mortgage-pro.vercel.app',
+      variant: 'primary',
+    },
   },
   {
     id: 'visionshield',
     title: 'VisionShield',
     summary:
-      'A navigation and emergency-assist concept using Raspberry Pi and ultrasonic sensing for visually impaired users and fire rescue scenarios.',
+      'An assistive navigation and fire-rescue alert system pairing Raspberry Pi ultrasonic sensing with a millisecond-responsive web dashboard.',
     stack: ['Raspberry Pi', 'Ultrasonic Radar', 'Dashboard Systems', 'Real-Time Logic'],
     highlights: [
-      'Explored assistive navigation and emergency response use cases',
-      'Connected hardware logic to a millisecond-responsive web dashboard',
-      'Focused on practical system feedback and usability',
+      'Built real-time obstacle and hazard detection for visually impaired users and rescue teams',
+      'Streamed live hardware sensor telemetry to a low-latency web monitoring interface',
+      'Designed clear audio-visual feedback for high-stress emergency usability',
     ],
+    cta: {
+      label: 'Learn More',
+      href: '/PDF/VisionShield_project.pdf',
+      variant: 'secondary',
+    },
   },
   {
     id: 'ecampus-redesign',
     title: 'E-Campus Redesign',
     summary:
-      'A glassmorphism-driven redesign of a campus platform with modular flows for courses, grades, and enrollment.',
+      'A unified HSUHK student hub unifying Moodle, class timetables, graduation progress, and scholarships into a clean glassmorphic workspace.',
     stack: ['UI/UX', 'Glassmorphism', 'Modular Systems', 'Frontend Architecture'],
     highlights: [
-      'Redesigned academic workflows with clearer visual hierarchy',
-      'Applied modular thinking across course, grade, and enrollment views',
-      'Focused on a cleaner, more premium interface system',
+      'Consolidated fragmented academic tools into a single scannable student dashboard',
+      'Streamlined workflows for timetables, credit tracking, exchange programs, and awards',
+      'Built a responsive, high-clarity interface system tailored for daily student use',
     ],
+    cta: {
+      label: 'Try Me',
+      href: 'https://studenthubhsuhk.vercel.app/HSUStudentHub.html',
+      variant: 'primary',
+    },
   },
 ];
 
