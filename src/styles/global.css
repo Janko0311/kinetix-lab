@@ -195,6 +195,19 @@ button {
   .section {
     padding: 4rem 0;
   }
+
+  .stage-hud-label {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+  }
+
+  .stage-hud-label--stage {
+    max-width: calc(100% - 5.25rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .navbar {

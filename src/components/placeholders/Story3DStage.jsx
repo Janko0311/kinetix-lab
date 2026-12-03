@@ -299,7 +299,9 @@ function Story3DStage() {
   const containerRef = useRef(null);
   const progressRef = useRef(0);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
+  );
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 900px)');
@@ -346,12 +348,12 @@ function Story3DStage() {
       <div className="stage-sticky stage-sticky--story glass-panel">
         <div className="blueprint-grid" />
 
-        <span className="stage-hud-label" style={{ top: '1rem', left: '1rem' }}>
+        <span className="stage-hud-label stage-hud-label--stage" style={{ top: '1rem', left: '1rem' }}>
           FLIGHT_PATH // STORY_ROUTE
         </span>
 
-        <span className="stage-hud-label" style={{ top: '1rem', right: '1rem' }}>
-          PROGRESS: {Math.round(scrollProgress * 100)}%
+        <span className="stage-hud-label stage-hud-label--progress" style={{ top: '1rem', right: '1rem' }}>
+          {isMobile ? `${Math.round(scrollProgress * 100)}%` : `PROGRESS: ${Math.round(scrollProgress * 100)}%`}
         </span>
 
         <aside className="story-stage__copy glass-panel">

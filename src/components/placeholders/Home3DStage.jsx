@@ -401,7 +401,9 @@ function Home3DStage() {
   const containerRef = useRef(null);
   const progressRef = useRef(0);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
+  );
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 900px)');
@@ -446,12 +448,12 @@ function Home3DStage() {
           <HomeStageCanvas progressRef={progressRef} isMobile={isMobile} />
         </div>
 
-        <span className="stage-hud-label" style={{ top: '1rem', left: '1rem' }}>
+        <span className="stage-hud-label stage-hud-label--stage" style={{ top: '1rem', left: '1rem' }}>
           STAGE_{stage.code} // {stage.mode}
         </span>
 
-        <span className="stage-hud-label" style={{ top: '1rem', right: '1rem' }}>
-          SCROLL: {Math.round(scrollProgress * 100)}%
+        <span className="stage-hud-label stage-hud-label--progress" style={{ top: '1rem', right: '1rem' }}>
+          {isMobile ? `${Math.round(scrollProgress * 100)}%` : `SCROLL: ${Math.round(scrollProgress * 100)}%`}
         </span>
 
         <aside className="home-stage__copy glass-panel">
