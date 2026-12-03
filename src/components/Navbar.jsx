@@ -7,7 +7,13 @@ function Navbar({ onOpenBooking }) {
     <header className="navbar">
       <div className="page-shell navbar__inner glass-panel">
         <Link to="/" className="navbar__brand" aria-label={`${siteMeta.brand} home`}>
-          <span className="navbar__brand-mark">KL</span>
+          <img
+            className="navbar__brand-mark"
+            src="/Kinetic%20Lab%20Logo.svg"
+            alt=""
+            width="40"
+            height="42"
+          />
           <span className="navbar__brand-text">
             {siteMeta.brand}
             <small>by {siteMeta.founder}</small>

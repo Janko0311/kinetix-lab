@@ -248,15 +248,10 @@ button {
 
 .navbar__brand-mark {
   width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 240, 255, 0.24);
-  background: rgba(0, 240, 255, 0.08);
-  color: var(--cyan-blueprint);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
+  height: 42px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .navbar__brand-text {
@@ -310,8 +305,7 @@ button {
 
   .navbar__brand-mark {
     width: 34px;
-    height: 34px;
-    font-size: 0.68rem;
+    height: 36px;
   }
 
   .navbar__brand-text {
