@@ -1,8 +1,60 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import Home3DStage from '../components/placeholders/Home3DStage';
 import ProjectCard from '../components/ProjectCard';
 import { capabilities, portfolioProjects, siteMeta } from '../data/portfolioData';
-import { Link } from 'react-router-dom';
+
+const TYPING_PHRASES = [
+  'live website.',
+  'custom web app.',
+  'AI-powered tool.',
+  '3D product showcase.',
+];
+
+function TypingText() {
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [charCount, setCharCount] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const phrase = TYPING_PHRASES[phraseIndex];
+    let delay = 70;
+
+    if (!isDeleting && charCount === phrase.length) {
+      delay = 2000;
+    } else if (isDeleting && charCount === 0) {
+      delay = 250;
+    } else if (isDeleting) {
+      delay = 35;
+    }
+
+    const timer = setTimeout(() => {
+      if (!isDeleting && charCount < phrase.length) {
+        setCharCount((count) => count + 1);
+      } else if (!isDeleting) {
+        setIsDeleting(true);
+      } else if (charCount > 0) {
+        setCharCount((count) => count - 1);
+      } else {
+        setIsDeleting(false);
+        setPhraseIndex((index) => (index + 1) % TYPING_PHRASES.length);
+      }
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [charCount, isDeleting, phraseIndex]);
+
+  const phrase = TYPING_PHRASES[phraseIndex];
+
+  return (
+    <>
+      <span className="sr-only">{phrase}</span>
+      <span className="hero__typed" aria-hidden="true">{phrase.slice(0, charCount)}</span>
+      <span className="hero__cursor" aria-hidden="true">|</span>
+    </>
+  );
+}
 
 function Home({ onOpenBooking }) {
   return (
@@ -10,10 +62,22 @@ function Home({ onOpenBooking }) {
       <section className="hero section">
         <div className="page-shell hero__grid">
           <div className="hero__content">
-            <p className="section-kicker">Kinetix Lab by Janko Cheng</p>
-            <h1 className="section-title">{siteMeta.heroTitle}</h1>
-            <p className="hero__lead">{siteMeta.heroSubtitle}</p>
-            <p className="section-copy">{siteMeta.heroSupporting}</p>
+            <p className="section-kicker">KINETIX LAB BY JANKO CHENG</p>
+            <h1 className="section-title hero__title">
+              <span className="hero__title-line">You bring the idea.</span>
+              <span className="hero__title-line hero__title-line--typed">
+                <span className="hero__typing-measure" aria-hidden="true">
+                  I launch your 3D product showcase.<span className="hero__cursor-measure">|</span>
+                </span>
+                <span className="hero__typing-live">
+                  I launch your <TypingText />
+                </span>
+              </span>
+            </h1>
+            <p className="hero__lead">
+              All-in-one design, build, and deployment. Tell me your concept, and I’ll hand you a
+              working live link—handled end-to-end with zero technical headaches.
+            </p>
 
             <div className="hero__actions">
               <button type="button" className="button-primary" onClick={onOpenBooking}>
@@ -29,7 +93,7 @@ function Home({ onOpenBooking }) {
             <div className="hero__chips">
               <span>HSUHK Applied Computing</span>
               <span>Concordia Exchange 2026</span>
-              <span>3D / AI / Full-Stack</span>
+              <span>Concept → Live Link</span>
             </div>
           </div>
         </div>

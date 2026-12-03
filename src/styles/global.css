@@ -47,6 +47,19 @@ button {
   outline-offset: 3px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 #root {
   min-height: 100vh;
 }
@@ -974,6 +987,67 @@ button {
 .hero__grid {
   display: grid;
   gap: 2rem;
+}
+
+.hero__title {
+  margin-bottom: 1.25rem;
+}
+
+.hero__title-line {
+  display: block;
+}
+
+.hero__title-line--typed {
+  position: relative;
+  display: block;
+}
+
+.hero__typing-measure,
+.hero__typing-live {
+  display: block;
+}
+
+.hero__typing-measure {
+  padding-bottom: 0.1em;
+  visibility: hidden;
+}
+
+.hero__typing-live {
+  position: absolute;
+  inset: 0;
+}
+
+.hero__typed {
+  color: var(--accent-teal);
+}
+
+.hero__cursor,
+.hero__cursor-measure {
+  display: inline-block;
+  margin-left: 0.08em;
+  color: var(--accent-teal);
+}
+
+.hero__cursor {
+  animation: hero-cursor-blink 1s steps(1, end) infinite;
+}
+
+@keyframes hero-cursor-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__cursor {
+    animation: none;
+  }
 }
 
 .hero__content {
