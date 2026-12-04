@@ -4,6 +4,10 @@
   --cyan-blueprint: #00F0FF;
   --cyan-dim: rgba(0, 240, 255, 0.15);
   --accent-teal: #5EEAD4;
+  --accent-emerald: #00E599;
+  --emerald-dim: rgba(0, 229, 153, 0.12);
+  --emerald-border: rgba(0, 229, 153, 0.28);
+  --bg-navy: #07131D;
   --glass-bg: rgba(13, 22, 38, 0.65);
   --glass-border: rgba(0, 240, 255, 0.22);
   --text-main: #F8FAFC;

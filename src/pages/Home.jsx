@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import Home3DStage from '../components/placeholders/Home3DStage';
+import HeroInteractiveBuilder from '../components/HeroInteractiveBuilder';
 import ProjectCard from '../components/ProjectCard';
 import { capabilities, portfolioProjects, siteMeta } from '../data/portfolioData';
 
@@ -96,6 +97,8 @@ function Home({ onOpenBooking }) {
               <span>Concept → Live Link</span>
             </div>
           </div>
+
+          <HeroInteractiveBuilder onOpenBooking={onOpenBooking} />
         </div>
       </section>
 
