@@ -199,10 +199,10 @@ function Scene({ progressRef }) {
     const planeModel = planeGltf.scene.clone(true);
 
     // Normalize the Sketchfab GLB: its hierarchy/bounds can be extreme and off-center.
-    // 1) Orient so nose points +X (matches original). Source nose faces -Z.
-    // Add Math.PI on Y so the inner model flies nose-first; the parent group still owns
-    // all flight-path position/pitch/roll animation.
-    planeModel.rotation.set(0, Math.PI / 2, 0);
+    // 1) Orient so nose points +X (forward along the flight path / left on screen).
+    // Source nose faces -Z, so -90deg Y maps nose (-Z) to +X, then +Math.PI flips 180°
+    // so the aircraft faces left/forward (not backwards) along the flight path.
+    planeModel.rotation.set(0, -Math.PI / 2 + Math.PI, 0);
     planeModel.updateMatrixWorld(true);
 
     // 2) Measure the oriented bounds, then center pivot so the bottom-center (landing
@@ -215,26 +215,34 @@ function Scene({ progressRef }) {
     planeModel.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
     planeModel.updateMatrixWorld(true);
 
-    // 3) Auto-scale uniformly so total length matches the original aircraft (~37.88,
-    // the A320_Root length in the environment model / runway shadow footprint).
+    // 3) Auto-scale uniformly so total length matches the original aircraft (~37.88).
     const TARGET_LENGTH = 37.88;
     const length = Math.max(rawSize.x, 0.001); // length is along +X after rotation
     const scale = TARGET_LENGTH / length;
     planeModel.scale.setScalar(scale);
     planeModel.updateMatrixWorld(true);
 
+    // Outer group is animated by useFrame along FLIGHT_PATH (position/rotation.z only).
+    // A nested offset wrapper holds the static forward offset so it is NEVER overwritten
+    // by the animation loop.
     const plane = new THREE.Group();
-    plane.name = 'A320_Root';
-    plane.add(planeModel);
+    plane.name = 'A320_Root'; // flightGroup (trajectory owner)
 
-    const gearParts = [];
+    const aircraftOffsetGroup = new THREE.Group();
+    aircraftOffsetGroup.name = 'AircraftOffsetGroup';
+    // Constant forward local offset along nose direction (+X). Large enough to clear the
+    // right-side "FOUNDER JOURNEY" UI card at 5%, 50%, 82% (incl. red Maple Leaf tail).
+    // Bumped 16 -> 19.5 (+3.5) for extra breathing room; purely visual, no rotation changes.
+    aircraftOffsetGroup.position.set(19.5, 0, 0);
+    aircraftOffsetGroup.add(planeModel);
+    plane.add(aircraftOffsetGroup);
+
     let beacon = null;
 
     const tuneMaterial = (material) => {
       if (!material) return;
       material.envMapIntensity = 1.1;
-      material.side = THREE.DoubleSide; // guard against inverted normals in source
-      // Keep the Air Canada livery readable and clean against the sunset backdrop.
+      material.side = THREE.DoubleSide;
       if (material.metalness !== undefined && material.metalness > 0.6) {
         material.metalness = 0.6;
         material.roughness = Math.max(material.roughness ?? 0.35, 0.28);
@@ -258,7 +266,6 @@ function Scene({ progressRef }) {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => {
         if (!material) return;
-        // Leave env materials mostly as authored; just ensure they pick up environment.
         material.envMapIntensity = Math.max(material.envMapIntensity ?? 0.7, 0.7);
       });
     });
@@ -272,20 +279,74 @@ function Scene({ progressRef }) {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach(tuneMaterial);
       }
-      const name = object.name || '';
-      // New model gear assemblies (front + main) are named "Landing_Gear_Front__...".
-      if (/Landing_Gear/i.test(name) && !object.isMesh) {
-        gearParts.push(object);
-      }
     });
 
-    // Dev sanity check: confirm the normalized size/orientation.
-    const finalBox = new THREE.Box3().setFromObject(plane);
-    const finalSize = new THREE.Vector3();
-    finalBox.getSize(finalSize);
-    console.info('[Story3DStage] A320 normalized size', finalSize.toArray(), 'scale', scale);
+    // --- Inspect mesh hierarchy (do not guess names) -----------------------------
+    const meshInfo = [];
+    planeModel.updateMatrixWorld(true);
+    planeModel.traverse((object) => {
+      if (!object.isMesh) return;
+      const box = new THREE.Box3().setFromObject(object);
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      box.getCenter(center);
+      box.getSize(size);
+      meshInfo.push({
+        name: object.name || '(unnamed-mesh)',
+        center: center.toArray().map((n) => +n.toFixed(3)),
+        size: size.toArray().map((n) => +n.toFixed(3)),
+      });
+    });
+    console.info('[Story3DStage] a320_air_canada mesh hierarchy (name, center, size):', meshInfo);
 
-    return { plane, gearParts, beacon };
+    // --- Landing gear assemblies (simple visibility toggle only) -----------------
+    // No hinge pivots, no rotation/scale animation: every gear mesh keeps its exact
+    // original glTF local transform. We only toggle .visible.
+    //
+    // Verified against a320_air_canada.glb (node hierarchy + world bounds):
+    //   Group4  = NOSE GEAR assembly (front)
+    //             wheels: Mesh5__22_0 / Mesh6__22_0 (also Mesh5__24_0, Mesh5__26_0, ...)
+    //             strut/door hardware: Mesh4, Mesh7..Mesh14  -> 20 meshes total
+    //   Group20 = LEFT MAIN GEAR assembly (rear)
+    //             wheels: Mesh22__22_0 / Mesh23__22_0
+    //             strut + doors: Mesh24, Mesh25, Mesh26     -> 15 meshes total
+    //   Group34 = RIGHT MAIN GEAR assembly (rear)
+    //             wheels: Mesh44__22_0 / Mesh45__22_0
+    //             strut + doors: Mesh46, Mesh47, Mesh48     -> 15 meshes total
+    // All three assemblies reach world y = 0 (the runway surface), confirming the gear
+    // is fully deployed in the source GLB. Their node transforms are identity.
+    const gearGroupNames = ['Group4', 'Group20', 'Group34'];
+    const landingGearMeshes = [];
+
+    planeModel.updateMatrixWorld(true);
+    gearGroupNames.forEach((groupName) => {
+      const assembly = planeModel.getObjectByName(groupName);
+      if (!assembly) {
+        console.warn('[Story3DStage] landing gear assembly not found:', groupName);
+        return;
+      }
+      const box = new THREE.Box3().setFromObject(assembly);
+      const assemblyMeshes = [];
+      assembly.traverse((object) => {
+        if (!object.isMesh) return;
+        // Original deployed state on load: visible, transforms untouched.
+        object.visible = true;
+        assemblyMeshes.push(object);
+        landingGearMeshes.push(object);
+      });
+      console.info(
+        `[Story3DStage] gear assembly ${groupName}:`,
+        `meshes=${assemblyMeshes.length}`,
+        `y=${box.min.y.toFixed(3)}..${box.max.y.toFixed(3)}`
+      );
+    });
+
+    console.info(
+      '[Story3DStage] landing gear meshes toggled by scroll:',
+      landingGearMeshes.map((mesh) => mesh.name)
+    );
+
+    return { plane, aircraftOffsetGroup, planeModel, landingGearMeshes, beacon };
   }, [root, planeGltf.scene]);
 
   useEffect(() => {
@@ -307,28 +368,35 @@ function Scene({ progressRef }) {
 
   useFrame((state) => {
     const p = clamp(progressRef.current);
-    const plane = samplePlane(p);
+    const planeSample = samplePlane(p);
     const time = state.clock.elapsedTime;
 
+    // Animate ONLY the outer trajectory group (never overwrite aircraftOffsetGroup).
     if (rig.plane) {
-      rig.plane.position.set(plane.x, plane.y, 0);
-      rig.plane.rotation.z = plane.pitch;
+      rig.plane.position.set(planeSample.x, planeSample.y, 0);
+      rig.plane.rotation.z = planeSample.pitch;
     }
 
-    const gearVisible = p < 0.27 || p > 0.82;
-    rig.gearParts.forEach((part) => {
-      part.visible = gearVisible;
+    // --- Simple landing gear visibility toggle (no rotation/hinge animation) ----
+    // All three assemblies (nose + both main gears) are toggled together; local
+    // position/rotation/scale are never touched.
+    //   Takeoff: progress <= 0.15 -> visible
+    //   Cruise:  0.15 < p < 0.80  -> hidden
+    //   Landing: progress >= 0.80 -> visible
+    const gearVisible = p <= 0.15 || p >= 0.80;
+    rig.landingGearMeshes.forEach((mesh) => {
+      mesh.visible = gearVisible;
     });
-
     if (rig.beacon) {
       rig.beacon.emissiveIntensity = 1.2 + 2.4 * (0.5 + 0.5 * Math.sin(time * 3.2));
     }
 
     if (shadowRef.current) {
-      const fade = 1 - smoothstep(1, 55, plane.y);
-      shadowRef.current.position.set(plane.x, 0.035, 0);
+      const fade = 1 - smoothstep(1, 55, planeSample.y);
+      // Shadow follows outer trajectory + static forward offset.
+      shadowRef.current.position.set(planeSample.x + 19.5, 0.035, 0);
       shadowRef.current.material.uniforms.uOpacity.value = 0.36 * fade;
-      shadowRef.current.scale.setScalar(1 + (plane.y / 70) * 0.22);
+      shadowRef.current.scale.setScalar(1 + (planeSample.y / 70) * 0.22);
     }
 
     if (skyRef.current) {
