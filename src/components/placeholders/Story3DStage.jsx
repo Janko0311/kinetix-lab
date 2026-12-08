@@ -4,7 +4,8 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-const MODEL_URL = '/models/kinetix_story_flight.glb?v=1';
+const ENV_MODEL_URL = '/models/kinetix_story_flight.glb?v=1';
+const PLANE_MODEL_URL = '/models/a320_air_canada.glb?v=1';
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
@@ -180,8 +181,9 @@ function SoftShadow({ shadowRef }) {
 }
 
 function Scene({ progressRef }) {
-  const gltf = useGLTF(MODEL_URL);
-  const root = gltf.scene;
+  const envGltf = useGLTF(ENV_MODEL_URL);
+  const planeGltf = useGLTF(PLANE_MODEL_URL);
+  const root = envGltf.scene;
   const threeScene = useThree((state) => state.scene);
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
@@ -189,9 +191,65 @@ function Scene({ progressRef }) {
   const skyRef = useRef(null);
 
   const rig = useMemo(() => {
-    const plane = root.getObjectByName('A320_Root');
-    const gear = root.getObjectByName('A320_LandingGear');
+    // Hide the original airplane from the environment model (keep runway/airport).
+    const originalPlane = root.getObjectByName('A320_Root');
+    if (originalPlane) originalPlane.visible = false;
+
+    // Clone the new aircraft so we can safely transform it.
+    const planeModel = planeGltf.scene.clone(true);
+
+    // Normalize the Sketchfab GLB: its hierarchy/bounds can be extreme and off-center.
+    // 1) Orient so nose points +X (matches original). Source nose faces -Z.
+    // Add Math.PI on Y so the inner model flies nose-first; the parent group still owns
+    // all flight-path position/pitch/roll animation.
+    planeModel.rotation.set(0, Math.PI / 2, 0);
+    planeModel.updateMatrixWorld(true);
+
+    // 2) Measure the oriented bounds, then center pivot so the bottom-center (landing
+    // gear contact) sits at local (0,0,0). This makes placement/rotation predictable.
+    const rawBox = new THREE.Box3().setFromObject(planeModel);
+    const rawSize = new THREE.Vector3();
+    const rawCenter = new THREE.Vector3();
+    rawBox.getSize(rawSize);
+    rawBox.getCenter(rawCenter);
+    planeModel.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
+    planeModel.updateMatrixWorld(true);
+
+    // 3) Auto-scale uniformly so total length matches the original aircraft (~37.88,
+    // the A320_Root length in the environment model / runway shadow footprint).
+    const TARGET_LENGTH = 37.88;
+    const length = Math.max(rawSize.x, 0.001); // length is along +X after rotation
+    const scale = TARGET_LENGTH / length;
+    planeModel.scale.setScalar(scale);
+    planeModel.updateMatrixWorld(true);
+
+    const plane = new THREE.Group();
+    plane.name = 'A320_Root';
+    plane.add(planeModel);
+
+    const gearParts = [];
     let beacon = null;
+
+    const tuneMaterial = (material) => {
+      if (!material) return;
+      material.envMapIntensity = 1.1;
+      material.side = THREE.DoubleSide; // guard against inverted normals in source
+      // Keep the Air Canada livery readable and clean against the sunset backdrop.
+      if (material.metalness !== undefined && material.metalness > 0.6) {
+        material.metalness = 0.6;
+        material.roughness = Math.max(material.roughness ?? 0.35, 0.28);
+      }
+      if (material.name && /Glass|Window/i.test(material.name)) {
+        material.transparent = true;
+        material.opacity = Math.min(material.opacity ?? 0.6, 0.6);
+        material.roughness = 0.05;
+        material.metalness = 0.1;
+      }
+      if (material.name === 'MAT_A320_Beacon' || /beacon/i.test(material.name || '')) {
+        beacon = material;
+      }
+      material.needsUpdate = true;
+    };
 
     root.traverse((object) => {
       if (!object.isMesh) return;
@@ -200,13 +258,35 @@ function Scene({ progressRef }) {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => {
         if (!material) return;
-        material.envMapIntensity = 0.7;
-        if (material.name === 'MAT_A320_Beacon') beacon = material;
+        // Leave env materials mostly as authored; just ensure they pick up environment.
+        material.envMapIntensity = Math.max(material.envMapIntensity ?? 0.7, 0.7);
       });
     });
 
-    return { plane, gear, beacon };
-  }, [root]);
+    planeModel.traverse((object) => {
+      object.visible = true;
+      if (object.isMesh) {
+        object.castShadow = false;
+        object.receiveShadow = false;
+        object.frustumCulled = false;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(tuneMaterial);
+      }
+      const name = object.name || '';
+      // New model gear assemblies (front + main) are named "Landing_Gear_Front__...".
+      if (/Landing_Gear/i.test(name) && !object.isMesh) {
+        gearParts.push(object);
+      }
+    });
+
+    // Dev sanity check: confirm the normalized size/orientation.
+    const finalBox = new THREE.Box3().setFromObject(plane);
+    const finalSize = new THREE.Vector3();
+    finalBox.getSize(finalSize);
+    console.info('[Story3DStage] A320 normalized size', finalSize.toArray(), 'scale', scale);
+
+    return { plane, gearParts, beacon };
+  }, [root, planeGltf.scene]);
 
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -235,9 +315,10 @@ function Scene({ progressRef }) {
       rig.plane.rotation.z = plane.pitch;
     }
 
-    if (rig.gear) {
-      rig.gear.visible = p < 0.27 || p > 0.82;
-    }
+    const gearVisible = p < 0.27 || p > 0.82;
+    rig.gearParts.forEach((part) => {
+      part.visible = gearVisible;
+    });
 
     if (rig.beacon) {
       rig.beacon.emissiveIntensity = 1.2 + 2.4 * (0.5 + 0.5 * Math.sin(time * 3.2));
@@ -258,6 +339,7 @@ function Scene({ progressRef }) {
   return (
     <>
       <primitive object={root} />
+      <primitive object={rig.plane} />
       <SkyDome skyRef={skyRef} />
       <SoftShadow shadowRef={shadowRef} />
       <hemisphereLight args={['#cfe0ff', '#6b4a33', 0.6]} />
@@ -293,7 +375,8 @@ const StoryStageCanvas = memo(function StoryStageCanvas({ progressRef, isMobile 
   );
 });
 
-useGLTF.preload(MODEL_URL);
+useGLTF.preload(ENV_MODEL_URL);
+useGLTF.preload(PLANE_MODEL_URL);
 
 function Story3DStage() {
   const containerRef = useRef(null);
