@@ -299,54 +299,137 @@ function Scene({ progressRef }) {
     });
     console.info('[Story3DStage] a320_air_canada mesh hierarchy (name, center, size):', meshInfo);
 
-    // --- Landing gear assemblies (simple visibility toggle only) -----------------
-    // No hinge pivots, no rotation/scale animation: every gear mesh keeps its exact
-    // original glTF local transform. We only toggle .visible.
-    //
+    // --- Landing gear assemblies + hinge rigs ------------------------------------
     // Verified against a320_air_canada.glb (node hierarchy + world bounds):
-    //   Group4  = NOSE GEAR assembly (front)
-    //             wheels: Mesh5__22_0 / Mesh6__22_0 (also Mesh5__24_0, Mesh5__26_0, ...)
-    //             strut/door hardware: Mesh4, Mesh7..Mesh14  -> 20 meshes total
-    //   Group20 = LEFT MAIN GEAR assembly (rear)
-    //             wheels: Mesh22__22_0 / Mesh23__22_0
-    //             strut + doors: Mesh24, Mesh25, Mesh26     -> 15 meshes total
-    //   Group34 = RIGHT MAIN GEAR assembly (rear)
-    //             wheels: Mesh44__22_0 / Mesh45__22_0
-    //             strut + doors: Mesh46, Mesh47, Mesh48     -> 15 meshes total
-    // All three assemblies reach world y = 0 (the runway surface), confirming the gear
-    // is fully deployed in the source GLB. Their node transforms are identity.
-    const gearGroupNames = ['Group4', 'Group20', 'Group34'];
-    const landingGearMeshes = [];
+    //   Group4  = NOSE GEAR assembly (front), reaches world y = 0
+    //             wheels: Mesh5__22_0 / Mesh6__22_0, strut/door hardware Mesh4/7..14
+    //   Group20 = LEFT MAIN GEAR assembly (rear), reaches world y = 0
+    //             wheels: Mesh22__22_0 / Mesh23__22_0, strut/door Mesh24/25/26
+    //   Group34 = RIGHT MAIN GEAR assembly (rear), reaches world y = 0
+    //             wheels: Mesh44__22_0 / Mesh45__22_0, strut/door Mesh46/47/48
+    //
+    // This asset is a kitbash: each assembly is a rigid component whose doors are
+    // fused to the leg meshes (there are no separately hinged bay doors in the GLB).
+    // So each assembly gets ONE hinge pivot at its top-centre strut attachment and
+    // rotates as a rigid body; the leg-mounted door panels follow the leg exactly
+    // like the real A320 main-leg door. Nothing here touches the aircraft container,
+    // aircraftOffsetGroup or the gltf.scene transform.
+    const gearConfigs = [
+      { name: 'Group4', kind: 'nose' },
+      { name: 'Group20', kind: 'main' },
+      { name: 'Group34', kind: 'main' },
+    ];
 
+    // Make every world matrix in the rig consistent (including the static offset
+    // group) before we measure anything. Without this, `getWorldQuaternion()` below
+    // would update the parent chain half-way through and pivot placement/sign checks
+    // would mix pre/post-offset world spaces.
+    plane.updateMatrixWorld(true);
     planeModel.updateMatrixWorld(true);
-    gearGroupNames.forEach((groupName) => {
-      const assembly = planeModel.getObjectByName(groupName);
+
+    // Derive the forward/roll axis in world space from the aircraft bounds instead of
+    // guessing local ±X/±Z (the model was rotated 180°). The nose is the +X end of the
+    // world bounding box (the aircraft flies nose-first along +X), so the forward
+    // vector is horizontal, centre -> nose.
+    const aircraftWorldBox = new THREE.Box3().setFromObject(planeModel);
+    const aircraftCenterWorld = aircraftWorldBox.getCenter(new THREE.Vector3());
+    const noseTipWorld = new THREE.Vector3(
+      aircraftWorldBox.max.x,
+      aircraftCenterWorld.y,
+      aircraftCenterWorld.z,
+    );
+    const forwardDirWorld = noseTipWorld.sub(aircraftCenterWorld).setY(0).normalize();
+    const upWorld = new THREE.Vector3(0, 1, 0);
+    const planeWorldQuatInverse = planeModel.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const toPlaneLocalDir = (dirWorld) =>
+      dirWorld.clone().applyQuaternion(planeWorldQuatInverse).normalize();
+
+    const landingGearMeshes = [];
+    const gearHinges = [];
+
+    gearConfigs.forEach(({ name, kind }) => {
+      const assembly = planeModel.getObjectByName(name);
       if (!assembly) {
-        console.warn('[Story3DStage] landing gear assembly not found:', groupName);
+        console.warn('[Story3DStage] landing gear assembly not found:', name);
         return;
       }
-      const box = new THREE.Box3().setFromObject(assembly);
+
+      // Original deployed state on load: visible, transforms untouched.
       const assemblyMeshes = [];
       assembly.traverse((object) => {
         if (!object.isMesh) return;
-        // Original deployed state on load: visible, transforms untouched.
         object.visible = true;
         assemblyMeshes.push(object);
         landingGearMeshes.push(object);
       });
-      console.info(
-        `[Story3DStage] gear assembly ${groupName}:`,
-        `meshes=${assemblyMeshes.length}`,
-        `y=${box.min.y.toFixed(3)}..${box.max.y.toFixed(3)}`
-      );
+
+      const box = new THREE.Box3().setFromObject(assembly);
+      const boxCenter = box.getCenter(new THREE.Vector3());
+      const boxSize = box.getSize(new THREE.Vector3());
+      // Hinge sits at the top-centre edge (strut attachment under wing/nose belly).
+      const hingeWorld = new THREE.Vector3(boxCenter.x, box.max.y, boxCenter.z);
+
+      // Wheel centre (tire meshes use the __22_0 slot) decides the rotation sign.
+      const wheelCenterWorld = new THREE.Vector3();
+      let wheelSamples = 0;
+      assemblyMeshes.forEach((mesh) => {
+        if (!/__22_0$/.test(mesh.name)) return;
+        const wheelBox = new THREE.Box3().setFromObject(mesh);
+        wheelCenterWorld.add(wheelBox.getCenter(new THREE.Vector3()));
+        wheelSamples += 1;
+      });
+      if (wheelSamples === 0) wheelCenterWorld.copy(boxCenter);
+      else wheelCenterWorld.multiplyScalar(1 / wheelSamples);
+
+      // Hinge axes: nose gear folds forward about cross(forward, up); main gears fold
+      // inboard about the longitudinal roll axis (forward).
+      const axisWorld =
+        kind === 'nose'
+          ? new THREE.Vector3().crossVectors(forwardDirWorld, upWorld).normalize()
+          : forwardDirWorld.clone();
+
+      // Pick the rotation sign dynamically so the wheel actually swings the desired
+      // way: toward the nose for the nose gear, toward the centreline for mains.
+      const armWorld = wheelCenterWorld.clone().sub(hingeWorld);
+      const swingWorld = new THREE.Vector3().crossVectors(axisWorld, armWorld).normalize();
+      const wantDirWorld =
+        kind === 'nose'
+          ? forwardDirWorld.clone()
+          : new THREE.Vector3(
+              aircraftCenterWorld.x - wheelCenterWorld.x,
+              0,
+              aircraftCenterWorld.z - wheelCenterWorld.z,
+            ).normalize();
+      if (swingWorld.dot(wantDirWorld) < 0) axisWorld.negate();
+
+      // Build the pivot at the hinge, then attach the whole assembly to it while
+      // preserving its current world transform (no visual jump on load).
+      const pivot = new THREE.Group();
+      pivot.name = `${name}_hinge`;
+      pivot.position.copy(planeModel.worldToLocal(hingeWorld.clone()));
+      planeModel.add(pivot);
+      pivot.updateMatrixWorld(true);
+      pivot.attach(assembly);
+
+      gearHinges.push({
+        name,
+        kind,
+        pivot,
+        axis: toPlaneLocalDir(axisWorld),
+        maxAngle: THREE.MathUtils.degToRad(kind === 'nose' ? 88 : 85),
+      });
+
+      console.info('[Story3DStage] gear hinge rig:', {
+        name,
+        kind,
+        meshes: assemblyMeshes.length,
+        size: boxSize.toArray().map((n) => +n.toFixed(2)),
+        hingeLocal: pivot.position.toArray().map((n) => +n.toFixed(3)),
+        axisLocal: toPlaneLocalDir(axisWorld).toArray().map((n) => +n.toFixed(3)),
+      });
     });
 
-    console.info(
-      '[Story3DStage] landing gear meshes toggled by scroll:',
-      landingGearMeshes.map((mesh) => mesh.name)
-    );
-
-    return { plane, aircraftOffsetGroup, planeModel, landingGearMeshes, beacon };
+    return { plane, aircraftOffsetGroup, planeModel, landingGearMeshes, gearHinges, beacon };
   }, [root, planeGltf.scene]);
 
   useEffect(() => {
@@ -377,16 +460,26 @@ function Scene({ progressRef }) {
       rig.plane.rotation.z = planeSample.pitch;
     }
 
-    // --- Simple landing gear visibility toggle (no rotation/hinge animation) ----
-    // All three assemblies (nose + both main gears) are toggled together; local
-    // position/rotation/scale are never touched.
-    //   Takeoff: progress <= 0.15 -> visible
-    //   Cruise:  0.15 < p < 0.80  -> hidden
-    //   Landing: progress >= 0.80 -> visible
-    const gearVisible = p <= 0.15 || p >= 0.80;
-    rig.landingGearMeshes.forEach((mesh) => {
-      mesh.visible = gearVisible;
-    });
+    // --- Landing gear retract / extend (hinge rotation driven by scroll) --------
+    // Timeline (smoothstep):
+    //   0.15 -> 0.22  retract: nose 88deg forward, mains 85deg inboard
+    //   0.77 -> 0.84  extend : reverse back to 0deg
+    // The `.visible` toggle stays as a safety net: hidden only while the gear is
+    // fully inside the fuselage (0.24 <= p <= 0.74), visible everywhere else.
+    if (rig.gearHinges.length) {
+      const retract = smoothstep(0.15, 0.22, p);
+      const extend = smoothstep(0.77, 0.84, p);
+      const retractFactor = retract * (1 - extend);
+
+      rig.gearHinges.forEach((hinge) => {
+        hinge.pivot.quaternion.setFromAxisAngle(hinge.axis, hinge.maxAngle * retractFactor);
+      });
+
+      const gearVisible = !(p >= 0.24 && p <= 0.74);
+      rig.landingGearMeshes.forEach((mesh) => {
+        mesh.visible = gearVisible;
+      });
+    }
     if (rig.beacon) {
       rig.beacon.emissiveIntensity = 1.2 + 2.4 * (0.5 + 0.5 * Math.sin(time * 3.2));
     }
