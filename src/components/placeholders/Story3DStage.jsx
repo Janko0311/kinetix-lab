@@ -6,6 +6,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 const ENV_MODEL_URL = '/models/kinetix_story_flight.glb?v=1';
 const PLANE_MODEL_URL = '/models/a320_air_canada.glb?v=1';
+const HKG_MODEL_URL = '/models/airport_map003.glb?v=1';
+
+// 01 TAKEOFF (HKG) airport map placement — tweak to fine-tune alignment.
+// Placed on the grass field behind the 01 TAKEOFF runway (runway is at z≈-26..+26).
+// Close to the takeoff zone so it's visible around PROGRESS 0%–20%.
+const HKG_POS = { x: -20, y: 0, z: 150 };
+const HKG_ROT = { x: 0, y: 0, z: 0 }; // radians
+const HKG_SCALE = 0.7; // multiplier applied after auto-normalization
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
@@ -183,6 +191,7 @@ function SoftShadow({ shadowRef }) {
 function Scene({ progressRef }) {
   const envGltf = useGLTF(ENV_MODEL_URL);
   const planeGltf = useGLTF(PLANE_MODEL_URL);
+  const hkgGltf = useGLTF(HKG_MODEL_URL);
   const root = envGltf.scene;
   const threeScene = useThree((state) => state.scene);
   const gl = useThree((state) => state.gl);
@@ -190,10 +199,59 @@ function Scene({ progressRef }) {
   const shadowRef = useRef(null);
   const skyRef = useRef(null);
 
+  const hkgAirport = useMemo(() => {
+    const model = hkgGltf.scene.clone(true);
+
+    // Auto-normalize scale to fit naturally alongside the runway (Box3-based).
+    const initialBox = new THREE.Box3().setFromObject(model);
+    const initialSize = new THREE.Vector3();
+    initialBox.getSize(initialSize);
+
+    const maxHorizontal = Math.max(initialSize.x, initialSize.z, 0.001);
+    const TARGET_HORIZONTAL = 420; // fits behind the 01 takeoff runway without overlapping it
+    const autoScale = (TARGET_HORIZONTAL / maxHorizontal) * HKG_SCALE;
+
+    // Scale only; preserve the model's internal rotation (Sketchfab axis conversion).
+    model.scale.setScalar(autoScale);
+    model.updateMatrixWorld(true);
+
+    // Center X/Z over the placement point and sit the bottom flush on the ground (y=0).
+    const box = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    model.position.x = -center.x;
+    model.position.y = -box.min.y;
+    model.position.z = -center.z;
+    model.updateMatrixWorld(true);
+
+    // Wrap in a group so HKG_POS/HKG_ROT are easy world placement handles.
+    const group = new THREE.Group();
+    group.name = 'HKG_Airport_Map';
+    group.position.set(HKG_POS.x, HKG_POS.y, HKG_POS.z);
+    group.rotation.set(HKG_ROT.x, HKG_ROT.y, HKG_ROT.z);
+    group.add(model);
+
+    group.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+
+    return group;
+  }, [hkgGltf.scene]);
+
   const rig = useMemo(() => {
     // Hide the original airplane from the environment model (keep runway/airport).
     const originalPlane = root.getObjectByName('A320_Root');
     if (originalPlane) originalPlane.visible = false;
+
+    // Ensure original ground/runway/environment meshes remain visible.
+    root.traverse((object) => {
+      if (!object.isMesh && !object.isGroup) return;
+      if (object.name === 'A320_Root') return;
+      if (object.name && object.name.startsWith('A320_')) return;
+      object.visible = true;
+    });
 
     // Clone the new aircraft so we can safely transform it.
     const planeModel = planeGltf.scene.clone(true);
@@ -432,6 +490,40 @@ function Scene({ progressRef }) {
     return { plane, aircraftOffsetGroup, planeModel, landingGearMeshes, gearHinges, beacon };
   }, [root, planeGltf.scene]);
 
+  // Move the takeoff-side airport complex (taxiway + buildings/tower/apron) to align
+  // alongside the landing runway. Keep the original takeoff runway intact.
+  useEffect(() => {
+    // Place the taxiway bridge at the landing rollout zone (plane lands/rolls ~x=1360-1560).
+    // Original node translations are (0,0,0), so these are absolute world-offset positions.
+    // Taxiway pavement starts at original z=20 (dz=0) which already overlaps the runway edge
+    // (runway z goes to 23, shoulder to 26), forming a continuous bridge from runway to apron.
+    // Buildings/tower are clustered on the apron around the center-back of the landing runway.
+    const moves = [
+      { name: 'ENV_Taxiway', dx: 1250, dz: 0 },
+      { name: 'ENV_Taxiway_Lights', dx: 1250, dz: 0 },
+      { name: 'ENV_Taxiway_Lines', dx: 1250, dz: 0 },
+      { name: 'ENV_Apron', dx: 1250, dz: 0 },
+      // Buildings clustered on apron (apron z 300..620 after move), centered near x~1500.
+      { name: 'ENV_Terminal_01', dx: 1200, dz: -280 },       // center x -> 1500, z -> ~504
+      { name: 'ENV_ControlTower_01', dx: 1110, dz: -400 },   // center x -> 1580, z -> ~480
+      { name: 'ENV_ServiceBuilding_01', dx: 860, dz: -160 }, // center x -> 1500, z -> ~530
+      { name: 'ENV_Hangar_01', dx: 1590, dz: -250 },         // center x -> 1400, z -> ~500
+    ];
+
+    moves.forEach(({ name, dx, dz }) => {
+      const obj = root.getObjectByName(name);
+      if (!obj) return;
+      // Absolute placement (original GLB node translation is 0,0,0) — idempotent on reload.
+      obj.position.x = dx;
+      obj.position.y = 0;
+      obj.position.z = dz;
+      obj.visible = true;
+      obj.traverse((child) => {
+        child.visible = true;
+      });
+    });
+  }, [root]);
+
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
     const envScene = new RoomEnvironment();
@@ -500,6 +592,7 @@ function Scene({ progressRef }) {
   return (
     <>
       <primitive object={root} />
+      <primitive object={hkgAirport} />
       <primitive object={rig.plane} />
       <SkyDome skyRef={skyRef} />
       <SoftShadow shadowRef={shadowRef} />
@@ -538,6 +631,7 @@ const StoryStageCanvas = memo(function StoryStageCanvas({ progressRef, isMobile 
 
 useGLTF.preload(ENV_MODEL_URL);
 useGLTF.preload(PLANE_MODEL_URL);
+useGLTF.preload(HKG_MODEL_URL);
 
 function Story3DStage() {
   const containerRef = useRef(null);
