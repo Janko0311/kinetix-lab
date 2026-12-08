@@ -25,6 +25,13 @@ const smoothstep = (edge0, edge1, value) => {
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const SUN_DIRECTION = new THREE.Vector3(-0.72, 0.16, 0.56).normalize();
+const SKY_HORIZON_COLOR = '#e9b887';
+const SKY_ZENITH_COLOR = '#3f6699';
+const FOG_COLOR_HORIZON = new THREE.Color(SKY_HORIZON_COLOR);
+const FOG_COLOR_UPPER_SKY = new THREE.Color(SKY_HORIZON_COLOR).lerp(
+  new THREE.Color(SKY_ZENITH_COLOR),
+  0.32,
+);
 
 const PLANE_KEYS = [
   { p: 0, x: -140, y: 0, pitch: 0 },
@@ -108,8 +115,8 @@ function SkyDome({ skyRef }) {
         depthWrite: false,
         fog: false,
         uniforms: {
-          uHorizon: { value: new THREE.Color('#e9b887') },
-          uZenith: { value: new THREE.Color('#3f6699') },
+          uHorizon: { value: new THREE.Color(SKY_HORIZON_COLOR) },
+          uZenith: { value: new THREE.Color(SKY_ZENITH_COLOR) },
           uGround: { value: new THREE.Color('#b98c67') },
           uSun: { value: SUN_DIRECTION.clone() },
           uSunColor: { value: new THREE.Color('#ffd8a8') },
@@ -198,6 +205,8 @@ function Scene({ progressRef }) {
   const camera = useThree((state) => state.camera);
   const shadowRef = useRef(null);
   const skyRef = useRef(null);
+  const fogRef = useRef(null);
+  const fogColorMixRef = useRef(0);
 
   const hkgAirport = useMemo(() => {
     const model = hkgGltf.scene.clone(true);
@@ -530,21 +539,20 @@ function Scene({ progressRef }) {
     const envTarget = pmrem.fromScene(envScene, 0.04);
     threeScene.environment = envTarget.texture;
     threeScene.environmentIntensity = 0.55;
-    threeScene.fog = new THREE.FogExp2('#d8a87a', 0.00055);
 
     return () => {
       threeScene.environment = null;
-      threeScene.fog = null;
       if (envScene.dispose) envScene.dispose();
       envTarget.dispose();
       pmrem.dispose();
     };
   }, [gl, threeScene]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const p = clamp(progressRef.current);
     const planeSample = samplePlane(p);
     const time = state.clock.elapsedTime;
+    const dt = Math.min(delta, 0.1);
 
     // Animate ONLY the outer trajectory group (never overwrite aircraftOffsetGroup).
     if (rig.plane) {
@@ -587,10 +595,52 @@ function Scene({ progressRef }) {
     if (skyRef.current) {
       skyRef.current.position.copy(camera.position);
     }
+
+    // Seamless scroll-driven atmospheric fog curve (cubic S-curves + frame damping):
+    // - 0%–2% (Clear Start): lighter fog (near=200, far=460) leaves terminal and parked
+    //   aircraft silhouettes softly visible behind the runway.
+    // - 2%–14% (Gradual Buildup): THREE.MathUtils.smoothstep eases fog into dense
+    //   liftoff mist (near=105, far=180) as the aircraft accelerates.
+    // - 14%–22% (Dense Liftoff Hold): keeps airport borders obscured during rotation.
+    // - 22%–36%+ (Smooth Climb Clear): smoothstep opens near/far into clear cruising sky
+    //   and blends tint toward upper golden-hour sky; 03 LANDING eases to 240..1050.
+    if (fogRef.current) {
+      const denseBuildup = THREE.MathUtils.smoothstep(p, 0.02, 0.14);
+      const climbClear = THREE.MathUtils.smoothstep(p, 0.22, 0.36);
+      const cruisePeak =
+        THREE.MathUtils.smoothstep(p, 0.34, 0.54) *
+        (1 - THREE.MathUtils.smoothstep(p, 0.66, 0.9));
+      const landingFactor = THREE.MathUtils.smoothstep(p, 0.66, 0.9);
+
+      const groundNear = lerp(200, 105, denseBuildup);
+      const groundFar = lerp(460, 180, denseBuildup);
+      const climbNear = lerp(groundNear, 430, climbClear);
+      const climbFar = lerp(groundFar, 2150, climbClear);
+      const cruiseNear = lerp(climbNear, 480, cruisePeak);
+      const cruiseFar = lerp(climbFar, 2300, cruisePeak);
+
+      const targetNear = lerp(cruiseNear, 240, landingFactor);
+      const targetFar = lerp(cruiseFar, 1050, landingFactor);
+      const targetColorMix = climbClear * (1 - landingFactor);
+
+      const fogLambda = 6;
+      fogRef.current.near = THREE.MathUtils.damp(fogRef.current.near, targetNear, fogLambda, dt);
+      fogRef.current.far = THREE.MathUtils.damp(fogRef.current.far, targetFar, fogLambda, dt);
+      fogColorMixRef.current = THREE.MathUtils.damp(
+        fogColorMixRef.current,
+        targetColorMix,
+        fogLambda,
+        dt,
+      );
+      fogRef.current.color
+        .copy(FOG_COLOR_HORIZON)
+        .lerp(FOG_COLOR_UPPER_SKY, fogColorMixRef.current);
+    }
   });
 
   return (
     <>
+      <fog ref={fogRef} attach="fog" args={[SKY_HORIZON_COLOR, 200, 460]} />
       <primitive object={root} />
       <primitive object={hkgAirport} />
       <primitive object={rig.plane} />
