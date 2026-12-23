@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from 'react';
 import Navbar from './components/Navbar';
 import BookingModal from './components/BookingModal';
 import Home from './pages/Home';
+import Work from './pages/Work';
 import Story from './pages/Story';
 
 function ScrollToTop() {
@@ -30,6 +31,7 @@ function App() {
       <Navbar onOpenBooking={openBooking} />
       <Routes>
         <Route path="/" element={<Home onOpenBooking={openBooking} />} />
+        <Route path="/work" element={<Work onOpenBooking={openBooking} />} />
         <Route path="/story" element={<Story onOpenBooking={openBooking} />} />
       </Routes>
       <BookingModal isOpen={isBookingOpen} onClose={closeBooking} />

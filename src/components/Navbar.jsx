@@ -21,8 +21,18 @@ function Navbar({ onOpenBooking }) {
         </Link>
 
         <nav className="navbar__nav" aria-label="Primary navigation">
-          <NavLink to="/" className={({ isActive }) => `navbar__link ${isActive ? 'is-active' : ''}`}>
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) => `navbar__link ${isActive ? 'is-active' : ''}`}
+          >
             Home
+          </NavLink>
+          <NavLink
+            to="/work"
+            className={({ isActive }) => `navbar__link ${isActive ? 'is-active' : ''}`}
+          >
+            Work
           </NavLink>
           <NavLink
             to="/story"

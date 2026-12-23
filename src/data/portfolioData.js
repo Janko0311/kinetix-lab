@@ -52,6 +52,61 @@ export const portfolioProjects = [
   },
 ];
 
+export const activeClientBuilds = [
+  {
+    id: 'aiesec-hsuhk',
+    meta: 'CLIENT_01 // ORGANIZATION WEB',
+    status: 'IN PROGRESS',
+    title: 'AIESEC in HSUHK',
+    description:
+      "Designing and building the official recruitment and exchange portal for AIESEC's HSUHK chapter—unifying global exchange programs, student stories, and streamlined application flows into a modern, responsive web hub.",
+    tags: ['Brand Web', 'UI/UX Design', 'In Development'],
+    image: '/images/aiesec-hsuhk.jpg',
+    imageAlt: 'Laptop screen showing the AIESEC in HSUHK recruitment portal homepage',
+    overview: [
+      {
+        label: 'Scope',
+        value: 'Official recruitment and exchange portal for AIESEC in HSUHK',
+      },
+      {
+        label: 'Covers',
+        value: 'Global exchange programs, student stories, and streamlined application flows',
+      },
+      {
+        label: 'Build',
+        value: 'A modern, responsive web hub with a cohesive chapter brand presence',
+      },
+    ],
+    footnote: 'Active build on localhost — public preview launching soon.',
+  },
+  {
+    id: 'ferryman-of-time',
+    meta: 'CLIENT_02 // INTERACTIVE 3D & HEALTH',
+    status: 'IN PROGRESS',
+    title: 'The Ferryman of Time (光阴渡口)',
+    description:
+      'A poetic 3D web game being built for elderly motor-coordination assessment. Players row a lantern-lit boat through starry memories using three simple keys while the system silently tracks bilateral coordination and reaction metrics in the background.',
+    tags: ['Three.js / WebGL', 'Interactive Audio', 'Cognitive Metrics'],
+    image: '/images/ferryman-of-time.jpg',
+    imageAlt: 'Laptop screen showing a lantern-lit boat scene from The Ferryman of Time 3D web game',
+    overview: [
+      {
+        label: 'Purpose',
+        value: 'Elderly motor-coordination assessment',
+      },
+      {
+        label: 'Gameplay',
+        value: 'Row a lantern-lit boat through starry memories using three simple keys',
+      },
+      {
+        label: 'Telemetry',
+        value: 'Silent background tracking of bilateral coordination and reaction metrics',
+      },
+    ],
+    footnote: 'Active build on localhost — public preview launching soon.',
+  },
+];
+
 export const capabilities = [
   {
     title: 'Interactive Web Experiences',
